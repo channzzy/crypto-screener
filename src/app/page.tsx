@@ -1,65 +1,130 @@
-import Image from "next/image";
+"use client";
+import { useEffect, useState, useCallback } from 'react';
+import { CoinData, TechnicalSettings } from '@/types';
+import ScreenerList from "@/components/ScreenerList";
+import FilterModal from '@/components/FilterModal';
+import { Settings, Filter } from 'lucide-react'; // Import icons
+import SettingsModal from '@/components/SettingsModal';
 
 export default function Home() {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
+  const [data, setData] = useState<CoinData[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
+  const [techSettings, setTechSettings] = useState<TechnicalSettings>({
+  stochK: 3,
+  stochD: 3,
+  rsiLength: 14,
+  stochasticLength: 14,
+  rsiSource: 'close',
+  emaLength: 200,
+  emaSource: 'close'
+});
+const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+
+  const [filters, setFilters] = useState({
+    timeFrame: '1h',
+    stochRsi: 'all',
+    ema: 'all',
+    limit: 100,
+  });
+
+const fetchData = useCallback(async () => {
+  setLoading(true);
+  try {
+    const params = new URLSearchParams({
+      tf: filters.timeFrame,
+      limit: filters.limit.toString(),
+      // Tambahkan settings ke query string
+      ...Object.fromEntries(Object.entries(techSettings).map(([k, v]) => [k, v.toString()]))
+    });
+    
+    const res = await fetch(`/api/screen?${params}`);
+    const json = await res.json();
+    setData(json);
+  } catch (e) { console.error(e); }
+  finally { setLoading(false); }
+}, [filters.timeFrame, filters.limit, techSettings]);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
+const filteredData = data.filter(coin => {
+    const matchSearch = coin.symbol.toLowerCase().includes(searchTerm.toLowerCase());
+    
+    let matchStoch = true;
+    if (filters.stochRsi === 'overbought') matchStoch = coin.stochK >= 80;
+    if (filters.stochRsi === 'oversold') matchStoch = coin.stochK <= 20;
+
+    let matchEma = true;
+    if (filters.ema === 'above') matchEma = coin.distToEma > 0;
+    if (filters.ema === 'above3') matchEma = coin.distToEma > 0 && coin.distToEma <= 3;
+    if (filters.ema === 'below') matchEma = coin.distToEma < 0;
+    if (filters.ema === 'below3') matchEma = coin.distToEma < 0 && coin.distToEma >= -3;
+
+    return matchSearch && matchStoch && matchEma;
+  });
+
+    return (
+    <main className="min-h-screen bg-transparent p-4 md:p-10 font-sans">
+      <div className="max-w-6xl mx-auto">
+        {/* Header Section */}
+        <header className="mb-8">
+          <h1 className="text-2xl font-black bg-linear-to-r from-yellow-400 to-orange-500 bg-clip-text text-transparent">
+            CRYPTO SCREENER
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+        </header>
+
+        {/* --- CONTROL PANEL (Sesuai Sketsa) --- */}
+        <div className="flex flex-wrap items-center gap-2 mb-6">
+          {/* Input Coin Name */}
+          <div className="relative flex-1 min-w-50">
+            <input 
+              type="text" 
+              placeholder="Input Coin Name" 
+              className="w-full bg-slate-900 text-slate-200 border border-slate-700 rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-yellow-500 transition-colors"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+          </div>
+
+          {/* Filter Button */}
+          <button onClick={() => setIsModalOpen(true)} className="bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 px-4 py-2 rounded-lg flex items-center gap-2 text-sm font-medium transition-all">
+            <Filter size={16} />
+            Filter
+          </button>
+
+          {/* Settings Button (Gear Icon) */}
+          <button onClick={() => setIsSettingsOpen(true)} className="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-lg transition-all ml-auto">
+            <Settings size={20} className="text-slate-400 hover:text-yellow-500" />
+          </button>
         </div>
-      </main>
-    </div>
+        {/* --- END CONTROL PANEL --- */}
+
+        {loading ? (
+          <div className="flex flex-col items-center justify-center h-64 space-y-4">
+            <div className="w-12 h-12 border-4 border-yellow-500 border-t-transparent rounded-full animate-spin"></div>
+            <p className="text-slate-400 animate-pulse text-sm font-mono">Scanning Assets...</p>
+          </div>
+        ) : (
+          <ScreenerList data={filteredData} />
+        )}
+      </div>
+      {/* Komponen Modal */}
+      <FilterModal 
+        isOpen={isModalOpen} 
+        onClose={() => setIsModalOpen(false)} 
+        onApply={(newFilters) => setFilters(newFilters)}
+        currentFilters={filters}
+      />
+      <SettingsModal 
+        isOpen={isSettingsOpen} 
+        onClose={() => setIsSettingsOpen(false)} 
+        currentSettings={techSettings}
+        onSave={(newSet) => setTechSettings(newSet)}
+      />
+    </main>
   );
 }
